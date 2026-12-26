@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="de-CH">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Quiz-Regie</title>
+<style>
+@font-face{font-family:Unbounded;src:url(/unbounded-latin-wght-normal.woff2) format("woff2");font-weight:200 900;font-display:swap}
+@font-face{font-family:Figtree;src:url(/figtree-latin-wght-normal.woff2) format("woff2");font-weight:300 900;font-display:swap}
+:root{--ink:#17141F;--bg:#1D1930;--side:#262139;--line:#3D3657;--mute:#B9B2D0;--c:#FFC53D}
+*{box-sizing:border-box;margin:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{font:500 16px/1.4 Figtree,system-ui,sans-serif;background:var(--bg);color:#fff}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1.5px solid var(--line);background:none;border-radius:10px;padding:9px 14px;font-weight:700}
+button:hover{border-color:var(--mute)}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid #fff;outline-offset:2px}
+input,select,textarea{width:100%;background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:10px 12px}
+textarea{resize:vertical;min-height:76px}
+#app{display:grid;grid-template-columns:372px 1fr;height:100dvh}
+#side{background:var(--side);display:flex;flex-direction:column;min-height:0}
+#top{padding:18px 18px 12px;display:flex;align-items:center;gap:10px}
+#top h1{font:600 19px/1.2 Unbounded,Figtree,sans-serif;flex:1;overflow-wrap:anywhere;min-width:0}
+#info{display:flex;gap:8px;padding:0 18px 14px;align-items:center}
+#info p{flex:1;color:var(--mute)}
+#list{flex:1;overflow:auto;padding:4px 18px 14px;list-style:none;display:flex;flex-direction:column;gap:8px}
+.q{border-radius:14px;background:var(--bg);display:grid;grid-template-columns:1fr auto;align-items:center;border:2px solid transparent}
+.q.sel{border-color:var(--c)}
+.q.live{background:var(--c);color:var(--ink)}
+.q .pick{border:0;text-align:left;display:flex;gap:13px;align-items:center;padding:12px 6px 12px 13px;min-width:0;border-radius:12px}
+.num{flex:none;width:36px;height:36px;border-radius:9px;background:var(--c);color:var(--ink);display:grid;place-items:center;font:600 16px Unbounded,Figtree,sans-serif}
+.live .num{background:var(--ink);color:var(--c)}
+.done:not(.live):not(.sel) .num{opacity:.4}
+.q strong{display:block;overflow-wrap:anywhere}
+.q small{display:block;font-size:14px;color:var(--mute);font-weight:500}
+.live small{color:var(--ink)}
+.q .edit{border:0;padding:12px 14px;font-size:14px;text-decoration:underline;text-underline-offset:3px;font-weight:500}
+.pin{grid-column:1/-1;display:flex;gap:8px;padding:0 13px 13px}
+.pin input{font-weight:700;letter-spacing:.08em}
+.live .pin input{background:#fff;border-color:var(--ink)}
+.live .pin button,.live button{border-color:var(--ink)}
+#add{border-style:dashed;padding:13px}
+#go{padding:16px 18px 18px;border-top:1.5px solid var(--line);display:flex;flex-direction:column;gap:9px}
+#now{font-size:15px;color:var(--mute);min-height:1.4em}
+#bGo{border:0;border-radius:14px;background:var(--c);color:var(--ink);padding:17px 14px;font:800 20px/1.2 Unbounded,Figtree,sans-serif;overflow-wrap:anywhere}
+#bGo:hover:not(:disabled){filter:brightness(1.08)}
+#bStop{padding:13px}
+#stage{display:flex;flex-direction:column;min-width:0;min-height:0}
+#bar{display:flex;gap:8px;align-items:center;padding:12px 16px;flex-wrap:wrap}
+#bar h2{font-size:17px;flex:1;min-width:120px;overflow-wrap:anywhere}
+#frames{flex:1;position:relative;min-height:0;background:var(--ink)}
+#frames iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}
+#panel{position:absolute;inset:0;overflow:auto;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:16px;padding:6vmin}
+#panel h3{font:800 clamp(26px,3.4vw,46px)/1.12 Unbounded,Figtree,sans-serif;letter-spacing:-.02em;max-width:18ch;overflow-wrap:anywhere;text-wrap:balance}
+#panel p{color:var(--mute);max-width:52ch;font-size:17px}
+#panel button{background:var(--c);color:var(--ink);border:0;padding:14px 20px;font-size:17px}
+dialog{border:0;border-radius:18px;background:var(--side);color:#fff;padding:24px;width:min(560px,calc(100vw - 24px));max-height:calc(100dvh - 24px);margin:auto}
+dialog::backdrop{background:#0d0b16cc}
+dialog h2{font:600 21px/1.25 Unbounded,Figtree,sans-serif;margin-bottom:16px}
+form{display:flex;flex-direction:column;gap:15px}
+label>span{display:block;font-weight:700;margin-bottom:5px}
+.hint{color:var(--mute);font-size:14.5px;margin-top:5px}
+fieldset{border:0;padding:0;display:flex;gap:10px;flex-wrap:wrap}
+legend{font-weight:700;margin-bottom:6px}
+.sw{width:42px;height:42px;border-radius:10px;appearance:none;padding:0;background:var(--c);cursor:pointer;border:3px solid transparent}
+.sw:checked{border-color:#fff;box-shadow:inset 0 0 0 3px var(--ink)}
+.row{display:flex;gap:9px;flex-wrap:wrap}.row .sp{flex:1}
+.pri{background:#fff;color:var(--ink);border-color:#fff}
+.err{color:#FFB3A0;font-weight:700}
+#login{position:fixed;inset:0;background:var(--bg);display:grid;place-items:center;padding:20px;z-index:5}
+#login form{width:min(380px,100%)}
+#login h1{font:800 32px/1.1 Unbounded,Figtree,sans-serif}
+#qr{background:#fff;border-radius:12px;padding:14px;width:min(320px,100%);margin:0 auto 14px}
+#qr svg{display:block;width:100%;height:auto}
+#url{font-weight:700;overflow-wrap:anywhere;text-align:center;user-select:all;margin-bottom:16px}
+#off{position:fixed;top:12px;left:50%;transform:translateX(-50%);background:#FFB3A0;color:var(--ink);padding:10px 16px;border-radius:10px;font-weight:700;z-index:4}
+@media (max-width:860px){#app{grid-template-columns:1fr;height:auto;min-height:100dvh}#side{min-height:0}#list{overflow:visible}#go{position:sticky;bottom:0;background:var(--side);z-index:2}#stage{height:85dvh}}
+</style>
+</head>
+<body>
+<div id="app" hidden>
+  <section id="side">
+    <div id="top"><h1 id="title"></h1><button id="bSet" type="button">Einstellungen</button></div>
+    <div id="info"><p id="tabs" aria-live="polite"></p><button id="bQr" type="button">Tablets verbinden</button></div>
+    <ol id="list"></ol>
+    <div id="go">
+      <p id="now" aria-live="polite"></p>
+      <button id="bGo" type="button"></button>
+      <button id="bStop" type="button">Quiz beenden, Pausenbild zeigen</button>
+    </div>
+  </section>
+  <section id="stage">
+    <div id="bar"><h2 id="sName"></h2>
+      <button id="bRe" type="button">Fenster neu laden</button>
+      <button id="bExt" type="button">In eigenem Tab öffnen</button>
+      <button id="bReT" type="button">Quiz auf Tablets neu laden</button>
+    </div>
+    <div id="frames"><div id="panel"><h3></h3><p></p><button type="button"></button></div></div>
+  </section>
+</div>
+<div id="off" role="status" hidden>Verbindung weg, ich versuche es weiter …</div>
+
+<div id="login" hidden><form>
+  <h1>Quiz-Regie</h1><p id="lText"></p>
+  <label><span>Passwort</span><input id="lPw" type="password" required></label>
+  <p class="err" id="lErr" role="alert" hidden></p>
+  <button class="pri" id="lBtn"></button>
+</form></div>
+
+<dialog id="dEdit"><h2></h2><form method="dialog">
+  <label><span>Name</span><input name="name" maxlength="60" required></label>
+  <fieldset><legend>Farbe</legend></fieldset>
+  <label><span>Link für die Tablets</span><input name="playerUrl" inputmode="url" autocomplete="off" placeholder="https://…">
+    <p class="hint">Mit {pin} im Link erscheint in der Liste ein Feld für die Spiel-PIN.</p></label>
+  <label><span>Anzeige auf den Tablets</span><select name="playerMode"><option value="auto">Automatisch</option><option value="embed">Immer direkt in der Seite</option><option value="tab">Immer mit Knopf in neuem Tab</option></select><p class="hint" id="pChk"></p></label>
+  <label><span>Link für dich als Admin</span><input name="hostUrl" inputmode="url" autocomplete="off" placeholder="https://…"></label>
+  <label><span>Anzeige bei dir</span><select name="hostMode"><option value="auto">Automatisch</option><option value="embed">Immer im Fenster rechts</option><option value="tab">Immer in eigenem Tab</option></select><p class="hint" id="hChk"></p></label>
+  <div class="row" id="eMore"><button type="button" id="eUp">Nach oben</button><button type="button" id="eDn">Nach unten</button><span class="sp"></span><button type="button" id="eDel">Löschen</button></div>
+  <div class="row"><button class="pri" value="ok">Speichern</button><button value="x" formnovalidate>Abbrechen</button></div>
+</form></dialog>
+
+<dialog id="dSet"><h2>Einstellungen</h2><form method="dialog">
+  <label><span>Name des Abends</span><input name="title" maxlength="60"></label>
+  <div class="row"><button type="button" id="sReset">Abend zurücksetzen</button><button type="button" id="sOut">Abmelden</button></div>
+  <div class="row"><button class="pri" value="ok">Speichern</button><button value="x">Abbrechen</button></div>
+</form></dialog>
+
+<dialog id="dQr"><h2>Tablets verbinden</h2><div id="qr"></div><p id="url"></p>
+<form method="dialog"><p class="hint">Auf jedem Tablet scannen und danach «Vollbild» antippen.</p><div class="row"><button type="button" class="pri" id="qCopy">Link kopieren</button><button>Schliessen</button></div></form></dialog>
+
+<script src="/qrcode.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const COLORS = ["#FFC53D", "#FF7A59", "#5BD19A", "#5CB8FF", "#C79BFF", "#FF8FC0"];
+const store = { get: () => { try { return localStorage.getItem("regie") || ""; } catch { return ""; } }, set: (v) => { try { v ? localStorage.setItem("regie", v) : localStorage.removeItem("regie"); } catch {} } };
+let token = store.get(), s = null, ws = null, tries = 0, lastPong = 0, viewId = null, editing = null;
+const frames = {}, wins = {};
+const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+const send = (t, o = {}) => { if (ws?.readyState === 1) ws.send(JSON.stringify({ t, ...o })); };
+const quiz = (id) => s?.quizzes.find((q) => q.id === id);
+const hostUrl = (q) => q.hostUrl.replaceAll("{pin}", encodeURIComponent(q.pin));
+const needsPin = (q) => (q.playerUrl + q.hostUrl).includes("{pin}");
+
+/* ---------- Fenster ---------- */
+function openTab(q, force) {
+  const url = hostUrl(q), w = wins[q.id];
+  if (!url) return;
+  if (w && !w.closed && !force) { w.focus(); return; }
+  // Manche Seiten trennen die Verbindung zum Tab. Dann nicht doppelt öffnen, sonst startet das Spiel neu.
+  if (w && !force) { panel(q); return; }
+  wins[q.id] = window.open(url, "_blank");
+  panel(q);
+}
+function panel(q) {
+  const p = $("panel"), [h, t, b] = p.children;
+  p.hidden = !!(q && q.hostUrl && q.hostEmbed);
+  b.hidden = false;
+  if (!q) { h.textContent = "Wähle links ein Quiz"; t.textContent = "Hier erscheint dann deine Admin-Ansicht davon. Die Tablets wechseln erst, wenn du auf «Los» drückst."; b.hidden = true; return; }
+  p.style.setProperty("--c", q.color);
+  h.textContent = q.name;
+  if (!q.hostUrl) { t.textContent = "Für dieses Quiz ist noch kein Admin-Link hinterlegt."; b.textContent = "Link eintragen"; b.onclick = () => edit(q); return; }
+  const w = wins[q.id];
+  if (w && w.closed) { t.textContent = "Der Tab ist schon offen oder wurde geschlossen. Wechsle oben im Browser selbst dorthin, damit das Spiel nicht neu startet."; b.textContent = "Neuen Tab öffnen"; b.onclick = () => openTab(q, true); }
+  else if (w) { t.textContent = "Dieses Quiz läuft bei dir in einem eigenen Tab."; b.textContent = "Zum Tab wechseln"; b.onclick = () => openTab(q); }
+  else { t.textContent = "Dieses Quiz öffnet bei dir in einem eigenen Tab." + (needsPin(q) ? " Starte es dort, hol dir die PIN und trag sie links ein." : ""); b.textContent = "Tab öffnen"; b.onclick = () => openTab(q); }
+}
+function stage() {
+  const q = quiz(viewId);
+  for (const id in frames) if (!quiz(id)) { frames[id].remove(); delete frames[id]; }
+  if (q && q.hostUrl && q.hostEmbed) {
+    const url = hostUrl(q);
+    if (!frames[q.id]) {
+      const f = frames[q.id] = el("iframe");
+      f.title = q.name; f.allow = "autoplay; fullscreen; clipboard-read; clipboard-write; screen-wake-lock; camera; microphone";
+      $("frames").append(f);
+    }
+    if (frames[q.id].dataset.url !== url) { frames[q.id].dataset.url = url; frames[q.id].src = url; }
+  }
+  for (const id in frames) frames[id].hidden = !(q && id === q.id && q.hostEmbed && q.hostUrl);
+  $("sName").textContent = q ? q.name : "";
+  $("bRe").hidden = !(q && q.hostUrl && q.hostEmbed);
+  $("bExt").hidden = !(q && q.hostUrl && q.hostEmbed);
+  $("bReT").hidden = !s.liveId;
+  panel(q);
+}
+
+/* ---------- Anzeige ---------- */
+function render() {
+  const live = quiz(s.liveId);
+  document.title = live ? "Live: " + live.name : "Quiz-Regie";
+  $("title").textContent = s.title;
+  $("tabs").textContent = s.tablets === 1 ? "1 Tablet verbunden" : s.tablets + " Tablets verbunden";
+  const a = document.activeElement, keep = a?.dataset?.pin ? { id: a.dataset.pin, v: a.value, p: a.selectionStart } : null;
+  const back = a?.dataset?.f;
+  $("list").replaceChildren(...s.quizzes.map((q, i) => {
+    const li = el("li", "q" + (q.id === s.liveId ? " live" : "") + (q.id === viewId ? " sel" : "") + (q.done ? " done" : ""));
+    li.style.setProperty("--c", q.color);
+    const pick = el("button", "pick"); pick.type = "button"; pick.dataset.f = "p" + q.id;
+    pick.setAttribute("aria-pressed", q.id === viewId);
+    const tx = el("span"); tx.style.minWidth = 0;
+    tx.append(el("strong", "", q.name), el("small", "", q.id === s.liveId ? "Läuft auf den Tablets" : !q.playerUrl ? "Link für die Tablets fehlt" : q.done ? "Gespielt" : needsPin(q) && !q.pin ? "PIN fehlt noch" : q.playerEmbed ? "Bereit" : "Bereit, mit Knopf auf den Tablets"));
+    pick.append(el("span", "num", i + 1), tx);
+    pick.onclick = () => { viewId = q.id; render(); };
+    const ed = el("button", "edit", "Bearbeiten"); ed.type = "button"; ed.dataset.f = "e" + q.id; ed.setAttribute("aria-label", q.name + " bearbeiten"); ed.onclick = () => edit(q);
+    li.append(pick, ed);
+    if (needsPin(q)) {
+      const row = el("form", "pin"), inp = el("input"), ok = el("button", "", "Setzen");
+      row.style.flexDirection = "row";
+      inp.placeholder = "Spiel-PIN"; inp.inputMode = "numeric"; inp.autocomplete = "off"; inp.dataset.pin = q.id; inp.setAttribute("aria-label", "Spiel-PIN für " + q.name);
+      inp.value = keep?.id === q.id ? keep.v : q.pin;
+      const put = () => { if (inp.isConnected && inp.value.replace(/\s/g, "") !== (quiz(q.id)?.pin ?? "")) send("pin", { id: q.id, pin: inp.value }); };
+      inp.onchange = put; row.onsubmit = (e) => { e.preventDefault(); put(); inp.blur(); };
+      row.append(inp, ok); li.append(row);
+    }
+    return li;
+  }), (() => { const li = el("li"), b = el("button", "", "Quiz hinzufügen"); b.id = "add"; b.type = "button"; b.style.width = "100%"; b.onclick = () => edit(null); li.append(b); return li; })());
+  if (keep) { const i = document.querySelector(`[data-pin="${keep.id}"]`); if (i) { i.focus(); try { i.setSelectionRange(keep.p, keep.p); } catch {} } }
+  else if (back) document.querySelector(`[data-f="${back}"]`)?.focus();
+
+  const v = quiz(viewId);
+  $("now").textContent = live ? "Live: " + live.name : "Tablets zeigen das Pausenbild";
+  const g = $("bGo"), same = v && live && v.id === live.id;
+  g.style.setProperty("--c", v ? v.color : "#B9B2D0");
+  g.disabled = !v || same || !v.playerUrl;
+  g.textContent = !v ? "Quiz wählen" : same ? "Läuft" : !v.playerUrl ? "Link fehlt" : live ? "Wechseln zu " + v.name : "Los mit " + v.name;
+  $("bStop").disabled = !live;
+  stage();
+}
+$("bGo").onclick = () => {
+  const q = quiz(viewId); if (!q) return;
+  // Eingetippte, noch nicht gesetzte PIN mitnehmen
+  const inp = document.querySelector(`[data-pin="${q.id}"]`);
+  if (inp && inp.value.replace(/\s/g, "") !== q.pin) send("pin", { id: q.id, pin: inp.value });
+  send("go", { id: q.id });
+  if (q.hostUrl && !q.hostEmbed) openTab(q);
+};
+$("bStop").onclick = () => send("stop");
+$("bRe").onclick = () => { const f = frames[viewId]; if (f) f.src = f.dataset.url; };
+$("bExt").onclick = () => openTab(quiz(viewId));
+$("bReT").onclick = () => send("reload");
+
+/* ---------- Dialoge ---------- */
+function twice(b, label, fn) { b.textContent = label; b.onclick = () => { if (b.dataset.sure) { delete b.dataset.sure; b.textContent = label; fn(); } else { b.dataset.sure = 1; b.textContent = "Wirklich " + label[0].toLowerCase() + label.slice(1) + "?"; setTimeout(() => { delete b.dataset.sure; b.textContent = label; }, 3500); } }; }
+COLORS.forEach((c, i) => { const r = el("input", "sw"); r.type = "radio"; r.name = "color"; r.value = c; r.style.setProperty("--c", c); r.setAttribute("aria-label", ["Gelb", "Koralle", "Grün", "Blau", "Violett", "Rosa"][i]); document.querySelector("#dEdit fieldset").append(r); });
+const verdict = (url, ok) => !url ? "" : ok === true ? "Geprüft: Die Seite erlaubt das Einbetten." : ok === false ? "Geprüft: Die Seite verbietet das Einbetten. Automatisch heisst hier: neuer Tab." : "Das Einbetten liess sich nicht prüfen. Bitte einmal ausprobieren.";
+function edit(q) {
+  editing = q ? q.id : null;
+  const d = $("dEdit"), f = d.querySelector("form");
+  d.querySelector("h2").textContent = q ? q.name : "Neues Quiz";
+  const v = q || { name: "", color: COLORS[s.quizzes.length % 6], playerUrl: "", hostUrl: "", playerMode: "auto", hostMode: "auto" };
+  for (const k of ["name", "playerUrl", "hostUrl", "playerMode", "hostMode", "color"]) f.elements[k].value = v[k];
+  $("pChk").textContent = verdict(v.playerUrl, v.playerOk); $("hChk").textContent = verdict(v.hostUrl, v.hostOk);
+  $("eMore").hidden = !q;
+  d.returnValue = ""; d.showModal();
+}
+$("dEdit").onclose = () => {
+  if ($("dEdit").returnValue !== "ok") return;
+  const f = $("dEdit").querySelector("form").elements;
+  send("save", { id: editing, name: f.name.value, color: f.color.value, playerUrl: f.playerUrl.value, hostUrl: f.hostUrl.value, playerMode: f.playerMode.value, hostMode: f.hostMode.value });
+};
+$("eUp").onclick = () => send("move", { id: editing, dir: -1 });
+$("eDn").onclick = () => send("move", { id: editing, dir: 1 });
+twice($("eDel"), "Löschen", () => { send("delete", { id: editing }); if (viewId === editing) viewId = null; $("dEdit").close("x"); });
+$("bSet").onclick = () => { const f = $("dSet").querySelector("form").elements; f.title.value = s.title; $("dSet").returnValue = ""; $("dSet").showModal(); };
+$("dSet").onclose = () => { if ($("dSet").returnValue !== "ok") return; const f = $("dSet").querySelector("form").elements; send("settings", { title: f.title.value, pauseTitle: s.pauseTitle, pauseText: s.pauseText }); };
+twice($("sReset"), "Abend zurücksetzen", () => { send("reset"); viewId = null; $("dSet").close("x"); });
+$("sOut").onclick = () => { store.set(""); location.reload(); };
+$("bQr").onclick = () => { const q = qrcode(0, "M"); q.addData(location.origin + "/"); q.make(); $("qr").innerHTML = q.createSvgTag({ cellSize: 8, margin: 0, scalable: true }); $("url").textContent = location.origin + "/"; $("qCopy").textContent = "Link kopieren"; $("dQr").showModal(); };
+$("qCopy").onclick = async () => { try { await navigator.clipboard.writeText(location.origin + "/"); $("qCopy").textContent = "Kopiert"; } catch { $("qCopy").textContent = "Bitte Link oben markieren"; } };
+
+/* ---------- Anmeldung und Verbindung ---------- */
+async function login() {
+  $("app").hidden = true; $("login").hidden = false; $("lBtn").disabled = true;
+  let conf = true; try { conf = (await (await fetch("/api/status")).json()).configured; } catch {}
+  $("lText").textContent = conf ? "Melde dich an, um die Tablets zu steuern." : "Lege jetzt dein Admin-Passwort fest. Mindestens 6 Zeichen.";
+  $("lBtn").textContent = conf ? "Anmelden" : "Passwort festlegen"; $("lBtn").disabled = false;
+  $("lPw").autocomplete = conf ? "current-password" : "new-password"; $("lPw").focus();
+  $("login").querySelector("form").onsubmit = async (e) => {
+    e.preventDefault(); $("lBtn").disabled = true; $("lErr").hidden = true;
+    try {
+      const r = await (await fetch(conf ? "/api/login" : "/api/setup", { method: "POST", body: JSON.stringify({ password: $("lPw").value }) })).json();
+      if (r.token) { token = r.token; store.set(token); $("lPw").value = ""; connect(); return; }
+      $("lErr").textContent = r.error;
+    } catch { $("lErr").textContent = "Keine Verbindung. Bitte nochmals versuchen."; }
+    $("lErr").hidden = false; $("lBtn").disabled = false;
+  };
+}
+function connect() {
+  const w = ws = new WebSocket(location.origin.replace(/^http/, "ws") + "/ws?role=admin");
+  lastPong = Date.now();
+  w.onopen = () => { tries = 0; $("off").hidden = true; w.send(JSON.stringify({ t: "auth", token })); };
+  w.onmessage = (e) => {
+    if (w !== ws) return; lastPong = Date.now(); if (e.data === "pong") return;
+    const m = JSON.parse(e.data);
+    if (m.denied) { ws = null; w.close(); store.set(""); login(); return; }
+    const first = !s; s = m; if (first) viewId = s.liveId;
+    $("login").hidden = true; $("app").hidden = false; render();
+  };
+  w.onclose = () => { if (w !== ws) return; ws = null; $("off").hidden = false; setTimeout(() => { if (!ws) connect(); }, Math.min(5000, 500 * 2 ** tries++)); };
+}
+setInterval(() => { if (!ws) return; if (Date.now() - lastPong > 45000) { const o = ws; ws = null; try { o.close(); } catch {} $("off").hidden = false; connect(); } else if (ws.readyState === 1) ws.send("ping"); }, 15000);
+window.addEventListener("focus", () => { if (s) panel(quiz(viewId)); });
+token ? connect() : login();
+</script>
+</body>
+</html>

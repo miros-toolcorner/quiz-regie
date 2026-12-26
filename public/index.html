@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="de-CH">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="robots" content="noindex">
+<title>Quizabend</title>
+<style>
+@font-face{font-family:Unbounded;src:url(/unbounded-latin-wght-normal.woff2) format("woff2");font-weight:200 900;font-display:swap}
+@font-face{font-family:Figtree;src:url(/figtree-latin-wght-normal.woff2) format("woff2");font-weight:300 900;font-display:swap}
+:root{--ink:#17141F;--room:#1D1930;--c:#FFC53D}
+*{box-sizing:border-box;margin:0}
+[hidden]{display:none!important}
+html,body{height:100%;overflow:hidden;background:var(--room)}
+body{font-family:Figtree,system-ui,sans-serif;font-weight:500;color:#fff;-webkit-user-select:none;user-select:none}
+#room{position:fixed;inset:0;overflow:hidden;background:var(--c)}
+#pause{position:fixed;inset:0;overflow:hidden;background:#E6EFFF}
+#pause img{position:absolute;top:0;left:0;width:100%;height:auto;display:block}
+#pause svg{position:absolute;left:0;top:calc(100vw*.5625 - 5vw);width:100%;height:9vw}
+#pause i{position:absolute;left:0;right:0;top:calc(100vw*.5625 + 3.9vw);bottom:0;background:#E6EFFF}
+@media (min-aspect-ratio:16/9){#pause img{height:100%;object-fit:cover}#pause svg,#pause i{display:none}}
+main{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding:max(5vmin,env(safe-area-inset-top)) 6vmin max(7vmin,env(safe-area-inset-bottom));color:var(--ink)}
+#title{position:absolute;top:max(5vmin,env(safe-area-inset-top));left:6vmin;font-weight:700;font-size:clamp(17px,2.6vmin,26px)}
+#kicker{font-weight:700;font-size:clamp(18px,3.2vmin,32px);margin-bottom:.5em}
+h1{font-family:Unbounded,Figtree,sans-serif;font-weight:800;font-size:clamp(38px,10.5vmin,128px);line-height:1.04;letter-spacing:-.025em;text-wrap:balance;overflow-wrap:anywhere;max-width:14ch}
+#text{font-size:clamp(18px,3.2vmin,32px);line-height:1.4;margin-top:.9em;max-width:32em;text-wrap:pretty}
+button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
+#open{align-self:flex-start;margin-top:4vmin;border:0;border-radius:18px;background:var(--ink);color:#fff;font-weight:700;font-size:clamp(22px,4vmin,40px);padding:.8em 1.3em}
+#open:active{transform:scale(.98)}
+#full{position:absolute;right:3vmin;bottom:max(3vmin,env(safe-area-inset-bottom));background:var(--ink);color:#fff;border:0;border-radius:12px;font-weight:700;font-size:17px;padding:12px 18px}
+button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+#stage{position:fixed;inset:0;background:#fff;visibility:hidden}
+#stage.on{visibility:visible}
+#stage iframe{width:100%;height:100%;border:0;display:block}
+#count{position:fixed;inset:0;display:grid;place-items:center;background:var(--c);color:var(--ink);font:800 min(60vmin,560px)/1 Unbounded,Figtree,sans-serif}
+#count span{animation:pop .9s cubic-bezier(.2,.9,.3,1)}
+@keyframes pop{from{transform:scale(.6);opacity:0}30%{opacity:1}to{transform:none}}
+#off{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:12px;padding:12px 18px;font-weight:700;font-size:16px;white-space:nowrap}
+@media (prefers-reduced-motion:reduce){#count span{animation:none}}
+</style>
+</head>
+<body>
+<div id="room" hidden>
+  <main>
+    <p id="title"></p>
+    <p id="kicker"></p>
+    <h1 id="head"></h1>
+    <p id="text"></p>
+    <button id="open" type="button" hidden>Quiz öffnen</button>
+  </main>
+</div>
+<div id="pause">
+  <img src="/pause.webp" alt="Weihnachten 2026, Das Quiz">
+  <i></i><svg viewBox="0 0 1920 173" preserveAspectRatio="none" aria-hidden="true"><path d="M0 60C420 -10 760 30 1080 62S1660 100 1920 40V173H0Z" fill="#E6EFFF"/><path d="M0 60C420 -10 760 30 1080 62S1660 100 1920 40" fill="none" stroke="#000" stroke-width="2.5"/></svg>
+  <button id="full" type="button">Vollbild</button>
+</div>
+<div id="stage"></div>
+<div id="count" hidden></div>
+<div id="off" role="status" hidden>Verbindung weg, ich versuche es weiter …</div>
+<script>
+const $ = (id) => document.getElementById(id);
+let s = null, ws, frameKey = "", frame = null, win = null, winKey = "", counting = 0, lastPong = 0, tries = 0;
+
+function show() {
+  const l = s.live, ext = l && !l.embed;
+  document.title = s.title;
+  $("pause").hidden = !!l;
+  $("room").hidden = !l;
+  if (l) {
+    document.documentElement.style.setProperty("--c", l.color);
+    $("title").textContent = s.title;
+    $("kicker").textContent = "Jetzt läuft";
+    $("head").textContent = l.name;
+    $("text").textContent = ext ? "Tippt auf den Knopf. Wenn das Quiz fertig ist, kommt ihr wieder auf diese Seite zurück." : "";
+  }
+  $("open").hidden = !ext;
+
+  const key = l ? [l.id, l.url, s.nonce].join("|") : "";
+  if (win && key !== winKey) { try { win.close(); } catch {} win = null; }
+  if (l && l.embed && key !== frameKey) {
+    frame?.remove();
+    frame = document.createElement("iframe");
+    frame.title = l.name;
+    frame.allow = "autoplay; fullscreen; clipboard-read; clipboard-write; screen-wake-lock; camera; microphone";
+    frame.src = l.url;
+    $("stage").append(frame);
+    frameKey = key;
+  }
+  $("stage").classList.toggle("on", !!(l && l.embed && !counting));
+}
+function countdown() {
+  let k = 3; const run = ++countdown.run; counting = 1;
+  $("count").hidden = false;
+  (function tick() {
+    if (run !== countdown.run) return;
+    if (!k) { counting = 0; $("count").hidden = true; show(); return; }
+    const e = document.createElement("span"); e.textContent = k--; $("count").replaceChildren(e);
+    setTimeout(tick, 900);
+  })();
+}
+countdown.run = 0;
+function update(next) {
+  const was = s && (s.live?.id || ""), now = next.live?.id || "";
+  s = next;
+  if (was !== null && now && was !== now) countdown();
+  if (!now && counting) { countdown.run++; counting = 0; $("count").hidden = true; }
+  show();
+}
+function connect() {
+  const w = ws = new WebSocket(location.origin.replace(/^http/, "ws") + "/ws?role=tablet");
+  lastPong = Date.now();
+  w.onopen = () => { tries = 0; $("off").hidden = true; w.send("ping"); };
+  w.onmessage = (e) => { if (w !== ws) return; lastPong = Date.now(); if (e.data !== "pong") update(JSON.parse(e.data)); };
+  w.onclose = () => { if (w !== ws) return; ws = null; $("off").hidden = false; setTimeout(() => { if (!ws) connect(); }, Math.min(5000, 500 * 2 ** tries++)); };
+}
+function alive() {
+  if (!ws) return;
+  if (Date.now() - lastPong > 45000) { const old = ws; ws = null; try { old.close(); } catch {} $("off").hidden = false; connect(); }
+  else if (ws.readyState === 1) ws.send("ping");
+}
+setInterval(alive, 15000);
+let lock = null;
+async function awake() { try { if (!lock || lock.released) lock = await navigator.wakeLock.request("screen"); } catch {} }
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { awake(); alive(); } });
+document.addEventListener("pointerdown", awake);
+$("open").onclick = () => { const l = s.live; win = window.open(l.url, "_blank"); winKey = [l.id, l.url, s.nonce].join("|"); };
+const root = document.documentElement, fs = root.requestFullscreen || root.webkitRequestFullscreen;
+const fsOn = () => { $("full").hidden = !fs || !!(document.fullscreenElement || document.webkitFullscreenElement); };
+$("full").onclick = () => fs.call(root);
+document.addEventListener("fullscreenchange", fsOn); document.addEventListener("webkitfullscreenchange", fsOn);
+fsOn(); awake(); connect();
+</script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+{
+  "name": "quiz-regie",
+  "main": "src/index.js",
+  "compatibility_date": "2026-10-01",
+  // Damit der Einbett-Test auch deine anderen workers.dev-Seiten erreicht
+  "compatibility_flags": ["global_fetch_strictly_public"],
+  "keep_vars": true,
+  "assets": { "directory": "./public" },
+  "durable_objects": { "bindings": [{ "name": "REGIE", "class_name": "Regie" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Regie"] }]
+}
